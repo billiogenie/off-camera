@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Off Camera</title>
+<meta name="claude:search" content="Off Camera is a phone filming helper for shy creators. Pick a kind of video, film six guided shots with the phone's own camera, and drag a frame so only what is inside it goes in the video. It joins the shots with words and music and saves one video. Bright pink and yellow with drawn shot guides. Also: faceless video maker, shot list app, no-face vlog tool.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
+<style>
+/* VOICE friendly, everyday
+   IDEA spike tape: the bright marks film crews stick on the floor to show where things go
+   PICTURE the current shot, drawn as you should frame it, inside four tape corners
+   COLOUR white, ink plum, tape pink, tape yellow
+   TYPE Rubik 800 + Rubik
+   LAYOUT phone: shot drawing, one sentence, one big button; laptop: shot strip beside it */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#170f1a);--ink:light-dark(#24142a,#fff5fb);--soft:light-dark(#67566d,#c9b6cf);--line:light-dark(#e6d9e8,#3d2c43);--card:light-dark(#fdf1f6,#24182a);--pink:#dc1559;--yellow:#ffd21f}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--pink);color:#fff;display:flex;align-items:center;gap:12px;padding:10px 16px}
+header b{font-weight:800;font-size:20px;flex:1}
+main{max-width:1040px;margin:0 auto;padding:20px 16px 56px}
+h1{font-weight:800;font-size:clamp(30px,7vw,44px);line-height:1.06;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+h2{font-weight:800;font-size:26px;line-height:1.12;margin:0 0 6px;text-wrap:balance}
+p{margin:0 0 12px;max-width:62ch}
+.soft{color:var(--soft);font-size:15px}
+button,.btn{font:700 17px/1.2 Rubik,system-ui,sans-serif;min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:12px 18px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
+button:hover,.btn:hover{border-color:var(--pink)}
+button:focus-visible,.btn:focus-within,input:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.go{background:var(--pink);border-color:var(--pink);color:#fff;font-size:19px;min-height:58px;width:100%}
+header button{min-height:44px;background:#fff;color:#24142a;border-color:#fff;font-size:15px;padding:8px 14px}
+.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px;margin:18px 0 26px}
+.pick{display:block;padding:0;overflow:hidden;text-align:left;border-radius:16px}
+.pick svg{display:block;width:100%;height:auto}
+.pick span{display:block;padding:12px 16px 14px}
+.pick small{display:block;font-weight:400;font-size:15px;color:var(--soft);margin-top:2px}
+.hide{background:var(--yellow);color:#24142a;border-radius:16px;padding:16px 18px}
+.hide ul{margin:6px 0 0;padding-left:20px}
+.shoot{display:grid;gap:18px}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:3px}
+.strip button{flex:none;width:52px;height:48px;padding:0}
+.strip button[aria-current=true]{border-color:var(--pink);border-width:3px}
+.strip .done{background:var(--yellow);color:#24142a;border-color:var(--yellow)}
+.frame{position:relative;border-radius:14px;overflow:hidden;background:#24142a;line-height:0}
+.frame svg{width:100%;height:auto;display:block}
+.frame canvas{display:block;margin:0 auto;touch-action:none;max-width:100%}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.row>*{flex:1 1 140px}
+label.f{display:block;font-weight:500;margin:12px 0 4px}
+input[type=range]{width:100%;height:44px;accent-color:var(--pink);margin:0}
+input[type=text]{width:100%;font:500 17px Rubik,sans-serif;min-height:48px;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.btn input{position:absolute;width:1px;height:1px;opacity:0}
+.btn{position:relative}
+.check{display:flex;gap:12px;align-items:center;padding:10px 0;font-weight:500;min-height:48px}
+.check input{width:26px;height:26px;flex:none;accent-color:var(--pink)}
+.bar{height:16px;border-radius:8px;background:var(--line);overflow:hidden;margin:12px 0}
+.bar i{display:block;height:100%;width:0;background:var(--pink)}
+.msg{background:var(--card);border-radius:12px;padding:12px 16px;margin:12px 0}
+video.out{width:100%;max-height:64vh;background:#000;border-radius:14px;display:block}
+.holder{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none;overflow:hidden}
+[hidden]{display:none!important}
+@media(min-width:860px){.shoot{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}.strip{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header><b>Off Camera</b><button id="shape" type="button">Wide video</button><button id="home" type="button" hidden>Start over</button></header>
+<main id="app"></main>
+<div class="holder" id="holder"></div>
+<script>
+{
+const $=s=>document.querySelector(s), app=$('#app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ---------- drawn shot guides ---------- */
+const SK='#b9744b',SD='#96593a',INK='#24142a';
+const hand=(x,y,r,s=1,f=1)=>`<g transform="translate(${x} ${y}) rotate(${r}) scale(${s*f} ${s})"><path d="M-17 150 L-15 34 H15 L19 150Z" fill="#dc1559"/><path d="M-15 46 L-13 10 H13 L15 46Z" fill="${SK}"/><rect x="-19" y="-20" width="38" height="42" rx="15" fill="${SK}"/><g stroke="${SK}" stroke-width="9.5" stroke-linecap="round" fill="none"><path d="M-14 -14 V-38 M-4.5 -16 V-45 M5 -16 V-43 M14 -13 V-34"/><path d="M-16 8 Q-30 0 -31 -14"/></g><path d="M-9 -16 V-8 M.5 -17 V-8 M10 -16 V-8" stroke="${SD}" stroke-width="1.6" stroke-linecap="round"/></g>`;
+const art={
+ top:`<rect width="320" height="180" fill="#ffd21f"/><path d="M0 0H320V14H0Z" fill="#f2bd00"/><rect x="84" y="34" width="150" height="104" rx="14" fill="#8a4f2d"/><rect x="84" y="30" width="150" height="104" rx="14" fill="#c98850"/><g fill="#e8452c"><circle cx="122" cy="66" r="16"/><circle cx="154" cy="62" r="12"/></g><g fill="#ff9b86"><circle cx="122" cy="66" r="10"/><circle cx="154" cy="62" r="7"/></g><g fill="#3f9b3c"><ellipse cx="136" cy="106" rx="22" ry="9"/><ellipse cx="164" cy="112" rx="16" ry="7"/></g><path d="M190 48 L198 46 L206 96 L196 98Z" fill="#eef1f4"/>${hand(212,122,-14,.92)}${hand(96,136,30,.86,-1)}`,
+ close:`<rect width="320" height="180" fill="#dc1559"/><circle cx="168" cy="84" r="96" fill="#ea3c77"/>${hand(206,128,-34,1.3)}<rect x="120" y="36" width="72" height="84" rx="12" fill="#fff"/><rect x="120" y="60" width="72" height="30" fill="#ffd21f"/><path d="M134 75H178" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>`,
+ feet:`<rect width="320" height="180" fill="#7fc4ef"/><rect y="112" width="320" height="68" fill="#e9c08f"/><path d="M0 112H320M60 112L20 180M150 112L140 180M240 112L270 180" stroke="#cf9f66" stroke-width="3"/><path d="M122 0H158L154 122H126Z" fill="#2c3f78"/><path d="M180 0H216L222 100L194 106Z" fill="#22336a"/><path d="M124 120H155V134Q132 148 96 144Q94 130 124 120Z" fill="#fff"/><path d="M96 144H155V151H96Z" fill="#dc1559"/><path d="M194 102L222 98L226 112Q206 128 172 130Q168 116 194 102Z" fill="#fff"/><path d="M172 130Q206 128 226 112L228 119Q206 137 173 137Z" fill="#dc1559"/>`,
+ back:`<rect width="320" height="180" fill="#4a2a55"/><rect x="60" y="14" width="200" height="130" rx="6" fill="#ffd21f"/><circle cx="206" cy="58" r="20" fill="#fff3b0"/><path d="M60 144V108Q110 82 160 106T260 98V144Z" fill="#f09a2a"/><path d="M160 14V144M60 78H260" stroke="#fff" stroke-width="6"/><path d="M78 180Q82 124 138 118H182Q238 124 242 180Z" fill="#dc1559"/><rect x="146" y="92" width="28" height="34" rx="10" fill="${SK}"/><path d="M124 74Q122 34 160 32Q198 34 196 74Q198 112 182 116H138Q122 112 124 74Z" fill="${INK}"/>`,
+ detail:`<rect width="320" height="180" fill="#f7a8c4"/><rect y="124" width="320" height="56" fill="#8a4f2d"/><rect y="124" width="320" height="7" fill="#b26c41"/><ellipse cx="164" cy="146" rx="70" ry="10" fill="#5f341c"/><path d="M206 78Q244 76 240 104Q236 126 202 120" fill="none" stroke="#fff" stroke-width="12"/><path d="M112 62H212L204 138Q202 146 192 146H132Q122 146 120 138Z" fill="#fff"/><path d="M190 62H212L204 138Q202 146 192 146H182Z" fill="#f0dbe5"/><ellipse cx="162" cy="62" rx="50" ry="9" fill="#5b2f18"/><path d="M140 46Q130 34 142 24T140 4M170 46Q160 34 172 24T170 4" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".85"/>`,
+ box:`<rect width="320" height="180" fill="#7fc4ef"/><rect y="120" width="320" height="60" fill="#fff"/><path d="M92 74H228V150H92Z" fill="#c98850"/><path d="M92 74H228V92H92Z" fill="#9a6034"/><path d="M92 74L66 48L198 46L228 74Z" fill="#dba26b" opacity=".9"/><path d="M148 92H172V150H148Z" fill="#ffd21f"/>${hand(80,104,52,.9,-1)}${hand(242,104,-52,.9)}`,
+ write:`<rect width="320" height="180" fill="#ffd21f"/><g transform="rotate(-6 150 90)"><rect x="70" y="26" width="150" height="124" rx="8" fill="#e0b400"/><rect x="70" y="22" width="150" height="124" rx="8" fill="#fff"/><path d="M90 50H196M90 70H186M90 90H160" stroke="#dc1559" stroke-width="5" stroke-linecap="round"/></g><path d="M170 92L206 58L213 65L178 99L167 102Z" fill="${INK}"/>${hand(214,104,-28,1)}`
+};
+const tape=`<g fill="none" stroke="#fff" stroke-width="7"><path d="M14 40V14H44M276 14H306V40M306 140V166H276M44 166H14V140"/></g>`;
+const pic=k=>`<svg viewBox="0 0 320 180" role="img" aria-label="How to frame this shot">${art[k]}${tape}</svg>`;
+/* ---------- recipes ---------- */
+const R=[
+ {n:'Cook something',d:'Only your hands and the food',a:'top',s:[
+  ['detail','Show the finished dish first','Phone low, close to the plate','Push a shiny plate or kettle away. It can reflect your face.',4,'Made this in my kitchen'],
+  ['top','Lay out what you need','Phone above the table, pointing straight down','Clear the table. Letters and bills can show your address.',4,'What you need'],
+  ['top','Wash, peel or cut','Same spot above the table','Looking straight down, the room never shows.',6,'Cut it small'],
+  ['close','Show one thing up close','Hold it near the phone','Plain wall or table behind it.',4,''],
+  ['top','Stir or mix it','Phone above the pan, a little to the side','Keep steam off the lens. Wipe it first.',6,'Now the good part'],
+  ['detail','First bite or final plate','Phone low, close to the plate','Show the fork, not your mouth.',5,'Try it and tell me']]},
+ {n:'Make or fix something',d:'Hands at work, start to finish',a:'write',s:[
+  ['close','Show the finished thing','Hold it near the phone','Plain wall behind it.',4,'I made this'],
+  ['top','Lay out your tools','Phone above the table, pointing straight down','Clear anything with your name on it.',4,'What I used'],
+  ['write','Plan or measure','Phone above your hands','Write only what you want people to read.',5,'First, plan it'],
+  ['top','Do the main step','Same spot above the table','Film longer than you need. You choose the best part after.',7,'The main step'],
+  ['close','Show the tricky part close','Phone very close','Tap the screen to make it sharp.',5,'Go slow here'],
+  ['detail','Show it in use','Phone low, at table height','Close the curtains if your street shows.',5,'Done']]},
+ {n:'A quiet day',d:'Feet, mugs and the back of your head',a:'back',s:[
+  ['detail','Your morning drink','Phone on the table, close','Turn the mug if it has a name on it.',4,'A quiet morning'],
+  ['back','Stand at the window','Phone behind you, at shoulder height','Film the sky, not your street.',5,''],
+  ['write','Write today\'s list','Phone above your hands','Write only what you want people to read.',5,'Three small things'],
+  ['feet','Walk across the room','Phone on the floor, looking up a little','Keep the frame on your feet.',4,'Getting started'],
+  ['top','Do one small job','Phone above the table','Looking straight down, the room never shows.',6,'One thing at a time'],
+  ['detail','Lights off','Phone on the table','Mirrors and dark windows can show you.',4,'See you tomorrow']]},
+ {n:'Show a product',d:'Open it, use it, say what you think',a:'box',s:[
+  ['box','Open the box','Phone in front, at table height','Cover the address label first.',5,'Let\'s open it'],
+  ['close','Hold it up','Hold it near the phone','Shiny things can reflect your face.',4,'Here it is'],
+  ['detail','Show it on its own','Phone low, close','Plain wall or table behind it.',4,''],
+  ['top','Use it','Phone above your hands','Film longer than you need.',7,'Does it work?'],
+  ['close','Show the best part','Phone very close','Tap the screen to make it sharp.',4,'What I like'],
+  ['write','Write your score','Phone above your hands','One number is enough.',5,'My score']]}
+];
+/* ---------- state, kept on this phone only ---------- */
+let S={r:null,i:0,tall:false,music:'calm',sound:false,meta:[]}, clips=[], live=null, made=null;
+const idb=()=>new Promise((ok,no)=>{const q=indexedDB.open('offcamera',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+const put=async(k,v)=>{try{const d=await idb();await new Promise((ok,no)=>{const t=d.transaction('k','readwrite');v===undefined?t.objectStore('k').delete(k):t.objectStore('k').put(v,k);t.oncomplete=ok;t.onerror=no;t.onabort=no});return true}catch{return false}};
+const get=async k=>{try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('k').objectStore('k').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok()})}catch{}};
+const save=()=>put('state',JSON.stringify(S));
+const ratio=()=>S.tall?9/16:16/9;
+/* the part of the clip people may see, in clip pixels */
+const boxOf=(m,w,h)=>{const a=ratio(),W=Math.min(w,h*a)*m.s,H=W/a,x=Math.min(Math.max(m.x*w-W/2,0),w-W),y=Math.min(Math.max(m.y*h-H/2,0),h-H);return{x,y,w:W,h:H}};
+const stopLive=()=>{if(live){live.off=true;live.quit?.();live.v.pause();live.v.src&&URL.revokeObjectURL(live.v.src);live.v.srcObject=null;live.v.remove();live=null}};
+const mkVideo=blob=>new Promise((ok,no)=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=URL.createObjectURL(blob);$('#holder').append(v);const t=setTimeout(()=>no(new Error('slow')),20000);v.onloadeddata=()=>{clearTimeout(t);ok(v)};v.onerror=()=>{clearTimeout(t);v.remove();no(new Error('bad'))}});
+const seek=(v,t)=>new Promise(ok=>{let d=false;const f=()=>{if(!d){d=true;v.onseeked=null;ok()}};v.onseeked=f;setTimeout(f,2500);v.currentTime=Math.min(t,Math.max(0,(v.duration||0)-.05))});
+const patches=(c,m,w,h,map)=>m.hide.forEach((p,i)=>{const r=p.r*w,a=map(p.x*w-r,p.y*h-r),b=map(p.x*w+r,p.y*h+r);c.fillStyle='#ffd21f';c.beginPath();c.roundRect?c.roundRect(a[0],a[1],b[0]-a[0],b[1]-a[1],(b[0]-a[0])*.14):c.rect(a[0],a[1],b[0]-a[0],b[1]-a[1]);c.fill()});
+/* ---------- screens ---------- */
+function home(){stopLive();$('#home').hidden=true;app.innerHTML=`<h1>Film it. Stay hidden.</h1><p>Pick a video. I'll tell you what to film, one shot at a time. Your face and your house stay out of it.</p><div class="picks">${R.map((r,i)=>`<button class="pick" type="button" data-r="${i}">${pic(r.a)}<span>${esc(r.n)}<small>${esc(r.d)}</small></span></button>`).join('')}</div><div class="hide"><h2>Before you film, hide these</h2><ul><li>Mirrors, dark windows and shiny kettles</li><li>Letters, parcels and school badges</li><li>Family photos</li><li>The view from your window</li></ul></div>`;
+ app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{S.r=+b.dataset.r;S.i=0;S.meta=[];clips=[];save();shoot()})}
+function shoot(note){stopLive();made=null;$('#home').hidden=false;const r=R[S.r],[a,t,ph,hd,sec]=r.s[S.i],has=!!clips[S.i],n=clips.filter(Boolean).length;
+ app.innerHTML=`<div class="shoot"><div class="strip" role="group" aria-label="Shots">${r.s.map((s,i)=>`<button type="button" data-i="${i}" class="${clips[i]?'done':''}" aria-current="${i===S.i}" aria-label="Shot ${i+1}${clips[i]?', filmed':''}">${clips[i]?'✓':i+1}</button>`).join('')}</div>
+ <div><div class="frame" id="fr">${has?'<canvas id="cv"></canvas>':pic(a)}</div></div>
+ <div id="side"><h2>${esc(t)}</h2>${note?`<p class="msg" role="status">${esc(note)}</p>`:''}${has?editHtml():`<p><b>Phone:</b> ${esc(ph)}.</p><p><b>Stay hidden:</b> ${esc(hd)}</p><p class="soft">Film about ${sec+3} seconds. We use the best ${sec}.</p>`}
+ ${has?'':canLive()?`<button id="live" type="button" class="go">Film this shot</button>`:`<label class="btn go">Film this shot<input id="cam" type="file" accept="video/*" capture="environment"></label>`}
+ <div class="row">${has&&canLive()?`<button id="live" type="button">Film again</button>`:`<label class="btn">${has?'Film again':'Use a clip I have'}<input id="lib" type="file" accept="video/*" ${has?'capture="environment"':''}></label>`}${has?'':`<button id="skip" type="button">Skip</button>`}</div>
+ ${n?`<button id="fin" type="button" class="${has&&!r.s.some((_,i)=>!clips[i])?'go':''}" style="width:100%">Make my video (${n} shot${n>1?'s':''})</button>`:''}</div></div>`;
+ app.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{S.i=+b.dataset.i;save();shoot()});
+ ['#cam','#lib'].forEach(q=>{const e=$(q);if(e)e.onchange=()=>e.files[0]&&take(e.files[0])});
+ if($('#live'))$('#live').onclick=()=>film(); if($('#skip'))$('#skip').onclick=next; if($('#fin'))$('#fin').onclick=finish; if(has)edit()}
+/* ---------- live camera: only the inside of the frame is ever recorded ---------- */
+let noLive=false,face='environment';
+const canLive=()=>{if(noLive||!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return false;const p=document.featurePolicy||document.permissionsPolicy;try{return p?.allowsFeature?p.allowsFeature('camera'):window.top===window}catch{return true}};
+const why=e=>({NotAllowedError:'The camera is not allowed for this page. Allow it in your browser settings, or use the button below.',NotFoundError:'No camera was found on this device. Open this page on your phone.',NotReadableError:'Another app is using the camera. Close it and try again.'}[e.name]||'The camera would not open here.');
+async function film(){stopLive();const sec=R[S.r].s[S.i][4]+3,[,t]=R[S.r].s[S.i];let stream;
+ $('#side').innerHTML='<h2>Opening the camera…</h2><p>Your phone may ask. Tap Allow.</p>';
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:face},width:{ideal:1920},height:{ideal:1080}}})}catch(e){if(e.name!=='NotReadableError')noLive=true;return shoot(why(e))}
+ const v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.srcObject=stream;$('#holder').append(v);const quit=()=>stream.getTracks().forEach(x=>x.stop());
+ const me=live={v,off:false,quit};await v.play().catch(()=>{});for(let k=0;k<60&&!v.videoWidth;k++)await new Promise(r=>setTimeout(r,50));if(me.off)return;
+ const m={x:.5,y:.5,s:.8,hide:[]},old=S.meta[S.i]?.cam;if(old)Object.assign(m,old);
+ $('#fr').innerHTML='<canvas id="cv"></canvas>';$('#side').innerHTML=`<h2>${esc(t)}</h2><p id="tip"><b>Only what's inside the white frame is recorded.</b> Drag the frame so your face and house are outside it.${!S.tall&&innerHeight>innerWidth?' Turn your phone sideways for a bigger picture.':''}</p><label class="f" for="zoom">How much to show</label><input id="zoom" type="range" min="25" max="100" value="${m.s*100}"><div class="row"><button id="rec" type="button" class="go">Start filming</button></div><div class="row"><button id="flip" type="button">Switch camera</button><button id="bk" type="button">Back</button></div><p class="soft">Your microphone is off. Your voice is not recorded.</p>`;
+ const cv=$('#cv'),c=cv.getContext('2d'),out=document.createElement('canvas'),W=out.width=S.tall?720:1280,H=out.height=S.tall?1280:720,o=out.getContext('2d');let g=null,count=0,rec=null,t0=0;
+ const at=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
+ cv.onpointerdown=e=>{if(rec)return;const[x,y]=at(e),b=boxOf(m,v.videoWidth,v.videoHeight);m.x=(b.x+b.w/2)/v.videoWidth;m.y=(b.y+b.h/2)/v.videoHeight;try{cv.setPointerCapture(e.pointerId)}catch{}g={x,y,a:m.x,b:m.y}};
+ cv.onpointermove=e=>{if(!g)return;const[x,y]=at(e);m.x=Math.min(1,Math.max(0,g.a+x-g.x));m.y=Math.min(1,Math.max(0,g.b+y-g.y))};cv.onpointerup=cv.onpointercancel=()=>g=null;
+ $('#zoom').oninput=e=>{if(!rec)m.s=+e.target.value/100};$('#bk').onclick=()=>shoot();$('#flip').onclick=()=>{face=face==='environment'?'user':'environment';film()};
+ const paint=()=>{if(me.off)return;const w=v.videoWidth,h=v.videoHeight;if(w){const F=$('#fr').clientWidth,k=Math.min(F/w,Math.min(innerHeight*.56,F*h/w)/h),d=Math.min(devicePixelRatio||1,2),CW=Math.round(w*k*d),CH=Math.round(h*k*d);if(cv.width!==CW||cv.height!==CH){cv.width=CW;cv.height=CH;cv.style.width=w*k+'px';cv.style.height=h*k+'px'}
+   const b=boxOf(m,w,h),z=CW/w;o.drawImage(v,b.x,b.y,b.w,b.h,0,0,W,H);c.drawImage(v,0,0,CW,CH);c.fillStyle='rgba(36,20,42,.86)';c.beginPath();c.rect(0,0,CW,CH);c.rect(b.x*z,b.y*z,b.w*z,b.h*z);c.fill('evenodd');c.strokeStyle=rec?'#ff2e74':'#fff';c.lineWidth=Math.max(4,CW*.009);c.strokeRect(b.x*z,b.y*z,b.w*z,b.h*z);
+   const big=count>0?String(count):rec?Math.max(0,Math.ceil(sec-(performance.now()-t0)/1000))+'':'';if(big){c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.font=`800 ${count?CH*.4:CH*.13}px Rubik,system-ui,sans-serif`;c.shadowColor='#000';c.shadowBlur=14;count?c.fillText(big,CW/2,CH/2):c.fillText(big,CW-CH*.12,CH*.12);c.shadowBlur=0}}
+  requestAnimationFrame(paint)};paint();
+ $('#rec').onclick=async()=>{const b=$('#rec');if(rec){rec.state!=='inactive'&&rec.stop();return}$('#flip').disabled=$('#bk').disabled=$('#zoom').disabled=b.disabled=true;g=null;for(count=3;count>0;count--){b.textContent='Get ready…';await new Promise(r=>setTimeout(r,1000));if(me.off)return}count=0;
+  const mime=['video/mp4;codecs=avc1.4d401f','video/mp4','video/webm;codecs=vp9','video/webm'].find(x=>MediaRecorder.isTypeSupported(x))||'',parts=[];rec=new MediaRecorder(out.captureStream(30),{...(mime&&{mimeType:mime}),videoBitsPerSecond:9e6});rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
+  rec.onstop=()=>{const d=(performance.now()-t0)/1000;clearTimeout(end);if(me.off)return;const f=new Blob(parts,{type:(rec.mimeType||mime).split(';')[0]});const keep={x:m.x,y:m.y,s:m.s};if(d<.7||!f.size){return shoot('That was too short. Try again.')}stopLive();take(f,d,keep)};
+  rec.start(500);t0=performance.now();b.disabled=false;b.textContent='Stop';const end=setTimeout(()=>rec.state!=='inactive'&&rec.stop(),sec*1000)}}
+const next=()=>{const r=R[S.r];let k=-1;for(let j=1;j<=r.s.length;j++){const q=(S.i+j)%r.s.length;if(!clips[q]){k=q;break}}if(k<0)return finish();S.i=k;save();shoot()};
+async function take(f,known,cam){const i=S.i,side=$('#side');side.innerHTML='<h2>Opening your clip…</h2>';let v;try{v=await mkVideo(f)}catch{return shoot('This clip would not open here. On iPhone, set Camera > Formats to Most Compatible, then film again.')}
+ let d=v.duration;if(known)d=isFinite(d)?d:known;else if(!isFinite(d)){await seek(v,1e6);d=isFinite(v.duration)?v.duration:v.currentTime}URL.revokeObjectURL(v.src);v.remove();const s=R[S.r].s[i];
+ clips[i]=f;S.meta[i]={cam,x:.5,y:.5,s:cam?1:.8,hide:[],dur:d||s[4],start:d>s[4]+1.5?1:0,len:Math.min(s[4],d||s[4]),cap:S.meta[i]?.cap??s[5]};save();const ok=await put('clip'+S.r+'-'+i,f);shoot(ok?'':'This clip is kept only while this page is open.')}
+function editHtml(){const m=S.meta[S.i];return `<p><b>Only what's inside the white frame goes in the video.</b> Drag the frame until your face and your house are outside it.</p><label class="f" for="zoom" id="zl">How much to show</label><input id="zoom" type="range" min="25" max="100" value="${m.s*100}"><div class="row"><button id="add" type="button">Cover a spot</button><button id="del" type="button" hidden>Remove cover</button></div><label class="f" for="st">Start at <span id="sv"></span></label><input id="st" type="range" min="0" max="${Math.max(0,m.dur-m.len).toFixed(2)}" step="0.1" value="${m.start}"><label class="f" for="cap">Words on screen</label><input id="cap" type="text" maxlength="60" value="${esc(m.cap)}" placeholder="Leave empty for no words"><div class="row"><button id="ok" type="button" class="go">Next shot</button></div>`}
+async function edit(){const m=S.meta[S.i],cv=$('#cv'),c=cv.getContext('2d');let sel=-1,v;try{v=await mkVideo(clips[S.i])}catch{return}
+ if(!document.body.contains(cv)){v.remove();return}
+ const me=live={v,off:false},w=v.videoWidth,h=v.videoHeight;
+ const size=()=>{const W=$('#fr').clientWidth,H=Math.min(innerHeight*.56,W*h/w),k=Math.min(W/w,H/h),d=Math.min(devicePixelRatio||1,2);cv.style.width=w*k+'px';cv.style.height=h*k+'px';cv.width=w*k*d;cv.height=h*k*d};size();
+ const ro=new ResizeObserver(()=>{if(me.off)ro.disconnect();else size()});ro.observe($('#fr'));
+ const ui=()=>{$('#sv').textContent=m.start.toFixed(1)+' seconds';$('#zl').textContent=sel<0?'How much to show':'Size of this cover';$('#zoom').value=sel<0?m.s*100:25+m.hide[sel].r*250;$('#del').hidden=sel<0};ui();
+ $('#zoom').oninput=e=>{const z=+e.target.value;if(sel<0)m.s=z/100;else m.hide[sel].r=(z-25)/250+.01;save()};
+ $('#st').oninput=e=>{m.start=+e.target.value;v.currentTime=m.start;ui();save()};$('#cap').oninput=e=>{m.cap=e.target.value;save()};
+ $('#add').onclick=()=>{const b=boxOf(m,w,h);m.hide.push({x:(b.x+b.w/2)/w,y:(b.y+b.h/2)/h,r:.08});sel=m.hide.length-1;ui();save()};$('#del').onclick=()=>{m.hide.splice(sel,1);sel=-1;ui();save()};$('#ok').onclick=next;
+ let g=null;const at=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
+ cv.onpointerdown=e=>{const[x,y]=at(e);cv.setPointerCapture(e.pointerId);sel=m.hide.findLastIndex?m.hide.findLastIndex(p=>Math.abs(p.x-x)<p.r+.02&&Math.abs(p.y-y)*h/w<p.r+.02):-1;ui();const b=boxOf(m,w,h);if(sel<0){m.x=(b.x+b.w/2)/w;m.y=(b.y+b.h/2)/h}const o=sel<0?m:m.hide[sel];g={x,y,o,a:o.x,b:o.y}};
+ cv.onpointermove=e=>{if(!g)return;const[x,y]=at(e);g.o.x=Math.min(1,Math.max(0,g.a+x-g.x));g.o.y=Math.min(1,Math.max(0,g.b+y-g.y))};cv.onpointerup=cv.onpointercancel=()=>{g=null;save()};
+ const paint=()=>{if(me.off)return;if(v.currentTime>=m.start+m.len||v.ended||v.currentTime<m.start-.3)v.currentTime=m.start;if(v.paused&&!v.seeking)v.play().catch(()=>{});const W=cv.width,H=cv.height,k=W/w,b=boxOf(m,w,h);c.drawImage(v,0,0,W,H);patches(c,m,w,h,(x,y)=>[x*k,y*k]);
+  c.fillStyle='rgba(36,20,42,.82)';c.beginPath();c.rect(0,0,W,H);c.rect(b.x*k,b.y*k,b.w*k,b.h*k);c.fill('evenodd');const L=Math.min(b.w,b.h)*k*.2,t=Math.max(4,W*.009);c.strokeStyle='#fff';c.lineWidth=t;const X=b.x*k+t/2,Y=b.y*k+t/2,A=(b.x+b.w)*k-t/2,B=(b.y+b.h)*k-t/2;c.beginPath();[[X,Y,1,1],[A,Y,-1,1],[A,B,-1,-1],[X,B,1,-1]].forEach(([x,y,p,q])=>{c.moveTo(x,y+q*L);c.lineTo(x,y);c.lineTo(x+p*L,y)});c.stroke();
+  if(sel>=0&&m.hide[sel]){const p=m.hide[sel],r=p.r*w*k;c.strokeRect(p.x*W-r,p.y*H-r,2*r,2*r)}requestAnimationFrame(paint)};v.currentTime=m.start;paint()}
+/* ---------- music made here, so nobody owns it ---------- */
+async function tune(kind,sec){const sr=44100,o=new OfflineAudioContext(1,Math.ceil(sr*sec),sr),hz=n=>440*2**((n-69)/12),happy=kind==='happy',beat=happy?.28:.42,ch=happy?[[48,60,64,67],[55,59,62,67],[57,60,64,69],[53,60,65,69]]:[[45,57,60,64],[41,57,60,65],[48,55,60,64],[43,55,59,62]];
+ const pluck=(t,n,g)=>{const a=o.createOscillator(),b=o.createGain(),l=o.createBiquadFilter();a.type='triangle';a.frequency.value=hz(n);l.type='lowpass';l.frequency.value=happy?2600:1500;b.gain.setValueAtTime(0,t);b.gain.linearRampToValueAtTime(g,t+.008);b.gain.exponentialRampToValueAtTime(.0008,t+(n<50?1.6:1.1));a.connect(l).connect(b).connect(o.destination);a.start(t);a.stop(t+1.7)};
+ for(let i=0,t=.02;t<sec-.1;i++,t+=beat){const c=ch[Math.floor(i/8)%4],p=[0,1,2,3,2,1,3,2][i%8];if(i%8===0)pluck(t,c[0]-(c[0]>50?12:0),.3);pluck(t,c[p===0?1:p]+(happy&&i%2?12:0),.15);if(i%16===12)pluck(t,c[3]+12,.1)}return o.startRendering()}
+/* ---------- join it all ---------- */
+const words=(c,s,W,H,k)=>{if(!s.trim())return;const f=Math.round((S.tall?W*.072:H*.07));c.font=`800 ${f}px Rubik,system-ui,sans-serif`;const L=[];let l='';s.trim().split(/\s+/).forEach(x=>{const q=l?l+' '+x:x;if(c.measureText(q).width>W*.8&&l){L.push(l);l=x}else l=q});L.push(l);c.globalAlpha=k;c.textAlign='center';c.textBaseline='middle';const lh=f*1.42,y0=H*(S.tall?.8:.88)-(L.length-1)*lh;L.forEach((x,i)=>{const w=c.measureText(x).width+f*1.1,y=y0+i*lh;c.fillStyle='#24142a';c.fillRect(W/2-w/2,y-lh/2,w,lh+1);c.fillStyle='#fff';c.fillText(x,W/2,y+f*.04)});c.globalAlpha=1};
+function finish(){stopLive();const n=clips.filter(Boolean).length;app.innerHTML=`<h1>Make my video</h1><p>${n} shot${n>1?'s':''}, about ${Math.round(S.meta.reduce((a,m,i)=>a+(clips[i]?m.len:0),0))} seconds.</p><label class="f">Music</label><div class="row" role="group" aria-label="Music">${[['calm','Calm'],['happy','Happy'],['none','No music']].map(([k,t])=>`<button type="button" data-m="${k}" aria-pressed="${S.music===k}" style="${S.music===k?'border-color:var(--pink);border-width:3px':''}">${t}</button>`).join('')}</div><label class="check"><input id="snd" type="checkbox" ${S.sound?'checked':''}>Keep the real sounds, like chopping. Your voice would be heard too.</label><div id="job"><button id="mk" type="button" class="go">Join my shots</button></div><div class="row"><button id="bk" type="button">Back to my shots</button></div>`;
+ app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{S.music=b.dataset.m;save();finish()});$('#snd').onchange=e=>{S.sound=e.target.checked;save()};$('#bk').onclick=()=>shoot();$('#mk').onclick=()=>make().catch(e=>{$('#holder').innerHTML='';const j=$('#job');if(j)j.innerHTML=`<p class="msg" role="alert">That didn't work on this phone (${esc(e.message||'unknown problem')}). Try again with this page kept open, or use another browser.</p><button class="go" type="button" id="again">Try again</button>`;if($('#again'))$('#again').onclick=finish})}
+async function make(){const list=clips.map((b,i)=>b&&{b,m:S.meta[i]}).filter(Boolean),total=list.reduce((a,x)=>a+x.m.len,0),AC=window.AudioContext||window.webkitAudioContext;if(!window.MediaRecorder)throw new Error('this browser cannot make videos');
+ const ac=new AC();await ac.resume();const job=$('#job');job.innerHTML='<p role="status"><b>Joining your shots.</b> Keep this page open. If you leave, it waits for you.</p><div class="bar"><i id="pb"></i></div>';document.querySelectorAll('main button,#snd').forEach(b=>b.disabled=true);$('#home').disabled=$('#shape').disabled=true;
+ let wl=null;navigator.wakeLock?.request('screen').then(l=>wl=l).catch(()=>{});const free=()=>{wl?.release().catch(()=>{});$('#home').disabled=$('#shape').disabled=false;ac.close().catch(()=>{})};
+ try{await document.fonts?.load('800 40px Rubik').catch(()=>{});const cv=document.createElement('canvas'),W=cv.width=S.tall?720:1280,H=cv.height=S.tall?1280:720,c=cv.getContext('2d');c.fillStyle='#000';c.fillRect(0,0,W,H);
+ const dest=ac.createMediaStreamDestination(),st=cv.captureStream(30);st.addTrack(dest.stream.getAudioTracks()[0]);
+ const mime=['video/mp4;codecs=avc1.4d401f,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'',rec=new MediaRecorder(st,{...(mime&&{mimeType:mime}),videoBitsPerSecond:8e6}),parts=[];rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
+ const g=ac.createGain();g.connect(dest);if(S.music!=='none'){const n=ac.createBufferSource();n.buffer=await tune(S.music,total+6);g.gain.value=S.sound?.45:.8;n.connect(g);await ac.suspend();n.start()}else await ac.suspend();
+ let before=0;for(const {b,m} of list){const v=await mkVideo(b);await seek(v,m.start);if(S.sound){v.muted=false;const n=ac.createMediaElementSource(v);n.connect(dest)}const w=v.videoWidth,h=v.videoHeight,q=boxOf(m,w,h),k=W/q.w;
+  const draw=t=>{c.drawImage(v,q.x,q.y,q.w,q.h,0,0,W,H);patches(c,m,w,h,(x,y)=>[(x-q.x)*k,(y-q.y)*k]);words(c,m.cap,W,H,Math.min(1,Math.max(0,(t-.25)/.3)))};draw(0);
+  await ac.resume();rec.state==='inactive'?rec.start(1000):rec.resume();await v.play();let left=m.len*4+8,last=performance.now(),away=false;
+  await new Promise((ok,no)=>{let busy=false;const end=(g,e)=>{clearInterval(tick);document.removeEventListener('visibilitychange',vis);g(e)};
+   const vis=async()=>{if(busy)return;busy=true;try{if(document.hidden&&!away){away=true;v.pause();if(rec.state==='recording')rec.pause();await ac.suspend()}if(!document.hidden&&away){away=false;await ac.resume();if(rec.state==='paused')rec.resume();await v.play();last=performance.now()}}catch(e){end(no,e)}busy=false;if(document.hidden!==away)vis()};document.addEventListener('visibilitychange',vis);
+   const tick=setInterval(()=>{const now=performance.now();if(away||busy){last=now;return}left-=(now-last)/1000;last=now;const t=v.currentTime-m.start;draw(t);if($('#pb'))$('#pb').style.width=Math.min(100,(before+t)/total*100)+'%';if(t>=m.len-.02||v.ended)end(ok);else if(left<0)end(no,new Error('a clip stopped playing'))},33);if(document.hidden)vis()});
+  rec.pause();await ac.suspend();v.pause();URL.revokeObjectURL(v.src);v.remove();before+=m.len}
+ await new Promise(ok=>{rec.onstop=ok;rec.stop()});const type=(rec.mimeType||mime||'video/webm').split(';')[0];made=new Blob(parts,{type});if(!made.size)throw new Error('the video came out empty');result(type.includes('mp4')?'mp4':'webm')}finally{free()}}
+async function result(ext){const u=URL.createObjectURL(made);app.innerHTML=`<h1>Watch it once</h1><p>Look at every second before you post it.</p><video class="out" src="${u}" controls playsinline></video><label class="check"><input type="checkbox" class="ck">My face isn't in it, not even in a reflection</label><label class="check"><input type="checkbox" class="ck">Nothing shows where I live</label><button id="sv" type="button" class="go" disabled>Save to my phone</button><p id="sm" class="soft" role="status">This is a new file, so it does not carry the place tag your phone adds to clips.</p><div class="row"><button id="bk" type="button">Change something</button></div>`;
+ $('#bk').onclick=()=>{URL.revokeObjectURL(u);shoot()};const ck=[...app.querySelectorAll('.ck')];ck.forEach(x=>x.onchange=()=>$('#sv').disabled=!ck.every(y=>y.checked));
+ $('#sv').onclick=async()=>{const s=$('#sm'),name='off-camera-'+new Date().getHours()+new Date().getMinutes()+'.'+ext;s.textContent='Saving…';if(window.top===window&&!window.claude){const f=new File([made],name,{type:made.type});if(navigator.canShare?.({files:[f]})&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({files:[f]});s.textContent='Done. If you chose Save, it is in your Photos or Files.';return}catch(e){if(e.name==='AbortError'){s.textContent='Not saved yet. Tap Save again.';return}}}const a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();s.textContent='Saved. Look in your Downloads.';return}
+  let d=null;try{d=await window.claude?.use?.('downloads')}catch{}if(!d){s.textContent='Saving is not available here. Open this page in the Claude app or on claude.ai, signed in to your account.';return}try{await d.save({filename:name,data:made});s.textContent='Saved. Look in your Downloads or Photos.'}catch{s.textContent='It was not saved. Tap Save again and allow it.'}}}
+/* ---------- start ---------- */
+const shape=()=>{$('#shape').textContent=S.tall?'Tall video':'Wide video'};
+$('#shape').onclick=()=>{S.tall=!S.tall;shape();save();if(S.r!==null&&$('.shoot'))shoot()};
+let sure=0;$('#home').onclick=async()=>{const b=$('#home');if(clips.some(Boolean)&&Date.now()-sure>4000){sure=Date.now();b.textContent='Tap again to delete clips';setTimeout(()=>b.textContent='Start over',4000);return}b.textContent='Start over';sure=0;for(let i=0;i<6;i++)await put('clip'+S.r+'-'+i);S.r=null;S.meta=[];clips=[];save();home()};
+home();
+(async()=>{try{const s=JSON.parse(await get('state')||'null');if(s&&s.r!==null&&R[s.r]){const got=[];for(let i=0;i<6;i++){const b=await get('clip'+s.r+'-'+i);if(b&&s.meta[i])got[i]=b}if(S.r!==null)return;S=s;clips=got;shape();shoot()}}catch{}})();
+}
+</script>
+</body>
+</html>
